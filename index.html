@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>STACK TOWER: Menara Cuan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;900&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* ===== Dasar (tanpa Tailwind CDN, jadi tetap rapi walau internet lambat/diblokir) ===== */
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{margin:0;padding:0}
+body{background:#05050c;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;height:100dvh;width:100vw;color:#fff;overscroll-behavior:none}
+button{font-family:inherit;border:0;cursor:pointer;color:inherit}
+.hidden{display:none !important}
+.font-display{font-family:'Outfit','Plus Jakarta Sans',system-ui,sans-serif}
+#game-container{position:relative;width:100%;height:100%;max-width:480px;overflow:hidden;box-shadow:0 0 60px rgba(99,102,241,.35);background:#0f172a}
+canvas{display:block;width:100%;height:100%}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column}
+.btn-press{transition:transform .12s cubic-bezier(.34,1.56,.64,1),filter .15s ease}
+.btn-press:active{transform:scale(.94)}
+.glass-card{background:rgba(15,23,42,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16)}
+
+/* HUD */
+#hud{position:absolute;top:0;left:0;width:100%;padding:calc(20px + env(safe-area-inset-top)) 20px 20px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:10}
+.hud-left{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#lives-pill{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.15);font-size:16px}
+#combo-indicator{background:linear-gradient(90deg,#fbbf24,#fde047,#f97316);color:#020617;font-weight:900;font-size:12px;padding:4px 12px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.3);letter-spacing:.05em;text-transform:uppercase}
+#mute-btn{pointer-events:auto;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);font-size:18px;display:flex;align-items:center;justify-content:center}
+#live-score-wrap{position:absolute;top:calc(64px + env(safe-area-inset-top));left:0;width:100%;text-align:center;pointer-events:none;z-index:10}
+#live-score{font-size:72px;font-weight:900;line-height:1.1;letter-spacing:-.02em;text-shadow:0 6px 20px rgba(0,0,0,.45)}
+.score-label{font-size:11px;font-weight:700;letter-spacing:.25em;color:rgba(255,255,255,.75);text-transform:uppercase;margin-top:2px}
+
+/* Layar awal */
+#start-overlay{z-index:20;justify-content:space-between;align-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,rgba(0,0,0,.25),transparent,rgba(0,0,0,.75))}
+.top-row{width:100%;display:flex;justify-content:space-between;align-items:center}
+.badge{padding:4px 12px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(255,255,255,.15);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#a5f3fc;border:1px solid rgba(255,255,255,.2);letter-spacing:.05em}
+.best-box{text-align:right;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:6px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.15)}
+.best-box small{display:block;font-size:10px;color:#fcd34d;font-weight:700;letter-spacing:.05em}
+.best-box span{font-size:20px;font-weight:900}
+.title-block{text-align:center;margin:auto 0;padding:0 8px}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:24px;background:linear-gradient(45deg,#fbbf24,#ec4899);font-size:30px;box-shadow:0 0 30px rgba(245,158,11,.6);margin-bottom:16px}
+h1{margin:0;font-size:48px;font-weight:900;line-height:.95;letter-spacing:-.02em;text-shadow:0 4px 12px rgba(0,0,0,.4)}
+.grad-text{background:linear-gradient(90deg,#fcd34d,#fef08a,#6ee7b7);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.desc{margin:12px auto 0;max-width:270px;font-size:14px;font-weight:500;line-height:1.6;color:rgba(255,255,255,.85)}
+.desc b{color:#fcd34d}
+.bottom-block{width:100%;display:flex;flex-direction:column;align-items:center;gap:16px}
+#play-btn{width:100%;padding:16px;border-radius:16px;background:linear-gradient(90deg,#34d399,#2dd4bf,#22d3ee);color:#020617;font-size:20px;font-weight:900;letter-spacing:.02em;box-shadow:0 10px 30px rgba(45,212,191,.5);border:1px solid rgba(255,255,255,.4)}
+.credit{margin:0;font-size:11px;color:rgba(255,255,255,.7);font-weight:500;letter-spacing:.02em;text-align:center}
+.credit b{color:#fcd34d}
+
+/* Game over */
+#gameover-overlay{z-index:30;justify-content:center;align-items:center;padding:24px;background:rgba(0,0,0,.75);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#gameover-overlay .glass-card{width:100%;border-radius:24px;padding:24px;text-align:center;box-shadow:0 25px 50px rgba(0,0,0,.5)}
+.go-badge{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(244,63,94,.2);border:1px solid rgba(251,113,133,.4);color:#fda4af;font-size:12px;font-weight:800;letter-spacing:.05em;margin-bottom:8px}
+#gameover-overlay h2{margin:0;font-size:30px;font-weight:900;letter-spacing:-.01em}
+.go-sub{margin:4px 0 0;font-size:12px;color:#cbd5e1}
+.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.score-card{background:rgba(2,6,23,.6);border-radius:16px;padding:14px;border:1px solid rgba(255,255,255,.1)}
+.score-card.gold{border-color:rgba(251,191,36,.3)}
+.score-card .lbl{font-size:10px;color:#94a3b8;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.score-card.gold .lbl{color:#fcd34d}
+.score-card .val{font-size:30px;font-weight:900;margin-top:2px}
+.score-card.gold .val{color:#fbbf24}
+#reward-ad-btn{width:100%;padding:16px;border-radius:16px;background:linear-gradient(90deg,#fbbf24,#facc15,#f97316);color:#020617;font-weight:900;display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:12px;animation:pulseGold 1.6s infinite ease-in-out}
+#reward-ad-btn .ico{font-size:24px}
+#reward-ad-btn .t1{font-size:15px;font-weight:900;letter-spacing:-.01em;text-align:left;line-height:1.2}
+#reward-ad-btn .t2{font-size:11px;font-weight:700;opacity:.85;text-align:left}
+#retry-btn{width:100%;padding:14px;border-radius:16px;background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:14px;border:1px solid rgba(255,255,255,.15)}
+.go-credit{margin:20px 0 0;font-size:11px;color:rgba(255,255,255,.6);text-align:center}
+.go-credit b{color:#fcd34d}
+
+/* Modal iklan (simulasi) */
+#ad-modal{z-index:50;justify-content:space-between;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));background:#020617;color:#fff}
+.ad-head{display:flex;justify-content:space-between;align-items:center}
+.ad-tag{padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.1);font-size:10px;font-weight:800;color:#cbd5e1;letter-spacing:.12em;text-transform:uppercase}
+#ad-countdown-pill{padding:6px 14px;border-radius:999px;background:rgba(245,158,11,.2);border:1px solid rgba(251,191,36,.4);color:#fcd34d;font-size:12px;font-weight:800}
+.ad-body{margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 8px}
+.ad-card{width:100%;border-radius:24px;background:linear-gradient(135deg,#7c3aed,#c026d3,#f59e0b);padding:24px;box-shadow:0 0 45px rgba(192,38,211,.45);border:1px solid rgba(255,255,255,.25)}
+.ad-card .emo{font-size:48px;margin-bottom:12px}
+.ad-card .spon{display:inline-block;padding:2px 12px;border-radius:999px;background:rgba(0,0,0,.3);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px}
+.ad-card h3{margin:0;font-size:24px;font-weight:900;line-height:1.2}
+.ad-card p{margin:8px 0 0;font-size:12px;line-height:1.6;color:rgba(255,255,255,.9)}
+.ad-progress{width:100%;margin-top:24px}
+.ad-progress .row{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:6px}
+.bar-bg{width:100%;height:12px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden;padding:2px}
+#ad-bar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#fbbf24,#fde047,#34d399)}
+#claim-life-btn{width:100%;padding:16px;border-radius:16px;font-weight:900;font-size:16px;letter-spacing:.02em;background:#1e293b;color:#64748b}
+#claim-life-btn.ready{background:linear-gradient(90deg,#34d399,#22d3ee);color:#020617;box-shadow:0 0 25px rgba(52,211,153,.75)}
+
+@keyframes pulseGold{0%,100%{transform:scale(1);box-shadow:0 0 22px rgba(250,204,21,.55)}50%{transform:scale(1.035);box-shadow:0 0 36px rgba(250,204,21,.95)}}
+@keyframes popCombo{0%{transform:scale(.6) translateY(8px);opacity:0}60%{transform:scale(1.15) translateY(-2px);opacity:1}100%{transform:scale(1) translateY(0);opacity:1}}
+.combo-pop{animation:popCombo .28s cubic-bezier(.22,1,.36,1) forwards}
+</style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="towerCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+        <div class="hud-left">
+            <div id="lives-pill"></div>
+            <div id="combo-indicator" class="hidden font-display">✨ PERFECT x2</div>
+        </div>
+        <button id="mute-btn" title="Suara On/Off" aria-label="Suara On/Off">🔊</button>
+    </div>
+
+    <div id="live-score-wrap" class="hidden">
+        <div id="live-score" class="font-display">0</div>
+        <div class="score-label">TINGKAT MENARA</div>
+    </div>
+
+    <!-- Layar awal -->
+    <div id="start-overlay" class="overlay">
+        <div class="top-row">
+            <span class="badge">📱 TIKTOK VIRAL ARCADE</span>
+            <div class="best-box">
+                <small>REKOR TERTINGGI</small>
+                <span id="start-best-score" class="font-display">0</span>
+            </div>
+        </div>
+
+        <div class="title-block">
+            <div class="logo">🏗️</div>
+            <h1 class="font-display">STACK TOWER<br><span class="grad-text">MENARA CUAN</span></h1>
+            <p class="desc">Ketuk layar tepat waktu untuk menumpuk balok setinggi mungkin. Raih <b>PERFECT COMBO</b> agar balok membesar!</p>
+        </div>
+
+        <div class="bottom-block">
+            <button id="play-btn" class="font-display btn-press">TAP UNTUK MULAI ▶</button>
+            <p class="credit">Created by <b>ACHMAD FAIZAL AMALI (@ical_bwi)</b></p>
+        </div>
+    </div>
+
+    <!-- Game over + rewarded ad -->
+    <div id="gameover-overlay" class="overlay hidden">
+        <div class="glass-card">
+            <div class="go-badge">MENARA RUNTUH!</div>
+            <h2 class="font-display">GAME OVER</h2>
+            <p class="go-sub">Jangan menyerah! Lanjutkan menara dari tingkat terakhir.</p>
+
+            <div class="score-grid">
+                <div class="score-card">
+                    <div class="lbl">Skor Saat Ini</div>
+                    <div id="go-score" class="val font-display">0</div>
+                </div>
+                <div class="score-card gold">
+                    <div class="lbl">High Score</div>
+                    <div id="go-best" class="val font-display">0</div>
+                </div>
+            </div>
+
+            <button id="reward-ad-btn" class="btn-press">
+                <span class="ico">🎬</span>
+                <div>
+                    <div class="t1 font-display">LANJUT MAIN +1 NYAWA ❤️</div>
+                    <div class="t2">(Tonton Iklan 5 Detik)</div>
+                </div>
+            </button>
+
+            <button id="retry-btn" class="btn-press">🔄 Main Ulang dari Awal</button>
+        </div>
+        <p class="go-credit">Created by <b>ACHMAD FAIZAL AMALI (@ical_bwi)</b></p>
+    </div>
+
+    <!-- Modal simulasi rewarded ad -->
+    <div id="ad-modal" class="overlay hidden">
+        <div class="ad-head">
+            <span class="ad-tag">IKLAN HADIAH • 5 DETIK</span>
+            <div id="ad-countdown-pill">Selesai dalam <span id="ad-seconds">5</span>d</div>
+        </div>
+
+        <div class="ad-body">
+            <div class="ad-card">
+                <div class="emo">💎🏗️✨</div>
+                <div class="spon">SPONSORED PREVIEW</div>
+                <h3 class="font-display">BANGUN MENARA TERTINGGIMU!</h3>
+                <p>Hadiah <b>+1 Nyawa Ekstra</b> &amp; pemulihan lebar balok sedang disiapkan. Jangan tutup layar ini!</p>
+            </div>
+            <div class="ad-progress">
+                <div class="row"><span id="ad-status">Menayangkan iklan sponsor...</span><span id="ad-pct">0%</span></div>
+                <div class="bar-bg"><div id="ad-bar"></div></div>
+            </div>
+        </div>
+
+        <button id="claim-life-btn" class="font-display" disabled>⏳ TUNGGU IKLAN SELESAI...</button>
+    </div>
+</div>
+
+<script>
+/**
+ * STACK TOWER: MENARA CUAN (Tap-to-Drop Stacker Arcade)
+ * Created by ACHMAD FAIZAL AMALI (@ical_bwi)
+ */
+
+// ---------- Penyimpanan aman (localStorage bisa error di mode privat / in-app browser) ----------
+const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+// ---------- 1. AUDIO ----------
+class StackAudio {
+    constructor() { this.ctx = null; this.muted = false; }
+
+    unlock() {
+        try {
+            if (!this.ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                this.ctx = new AC();
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (e) {}
+    }
+
+    playTone(freq, type, duration, gainVal = 0.16, endFreq = null) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t);
+            if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
+            gain.gain.setValueAtTime(gainVal, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + duration);
+        } catch (e) {}
+    }
+
+    playPerfect(combo) {
+        const freq = 440 * Math.pow(2, Math.min(combo, 16) / 12);
+        this.playTone(freq, 'sine', 0.22, 0.2, freq * 1.5);
+        setTimeout(() => this.playTone(freq * 1.25, 'triangle', 0.18, 0.12), 55);
+    }
+    playSlice() { this.playTone(260, 'triangle', 0.14, 0.16, 140); }
+    playMiss() { this.playTone(190, 'sawtooth', 0.3, 0.2, 65); }
+    playGameOver() {
+        [330, 293.66, 261.63, 196].forEach((n, i) => setTimeout(() => this.playTone(n, 'sawtooth', 0.24, 0.16), i * 110));
+    }
+    playRewardSuccess() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => this.playTone(n, 'sine', 0.2, 0.2), i * 80));
+    }
+}
+const audio = new StackAudio();
+
+// ---------- 2. DOM ----------
+const $ = (id) => document.getElementById(id);
+const container = $('game-container');
+const canvas = $('towerCanvas');
+const ctx = canvas.getContext('2d');
+
+const hud = $('hud');
+const livesPill = $('lives-pill');
+const comboIndicator = $('combo-indicator');
+const muteBtn = $('mute-btn');
+const liveScoreWrap = $('live-score-wrap');
+const liveScoreEl = $('live-score');
+const startOverlay = $('start-overlay');
+const startBestScoreEl = $('start-best-score');
+const playBtn = $('play-btn');
+const gameoverOverlay = $('gameover-overlay');
+const goScoreEl = $('go-score');
+const goBestEl = $('go-best');
+const rewardAdBtn = $('reward-ad-btn');
+const retryBtn = $('retry-btn');
+const adModal = $('ad-modal');
+const adSecondsEl = $('ad-seconds');
+const adBar = $('ad-bar');
+const adPctEl = $('ad-pct');
+const adStatusEl = $('ad-status');
+const claimLifeBtn = $('claim-life-btn');
+
+// ---------- 3. STATE ----------
+// Dunia game memakai lebar tetap (VW) lalu diskalakan ke layar,
+// sehingga tingkat kesulitan sama di HP kecil maupun besar.
+const VW = 480;
+let width = VW, height = 800, scale = 1, dpr = 1;
+
+let state = 'START'; // START | PLAYING | GAMEOVER | AD
+let score = 0;
+let bestScore = parseInt(store.get('menara_cuan_best', '0'), 10) || 0;
+let lives = 2;
+const maxLives = 2;
+let perfectCombo = 0;
+
+const BLOCK_HEIGHT = 34;
+const INITIAL_WIDTH_RATIO = 0.56;
+const PERFECT_TOLERANCE = 7;
+const MARGIN = 14;
+
+let stack = [], activeBlock = null;
+let fallingDebris = [], particles = [], ripples = [], floatingTexts = [];
+let cameraY = 0, targetCameraY = 0, shakeFrames = 0;
+let bgHue = 235, targetBgHue = 235;
+
+startBestScoreEl.textContent = bestScore;
+
+// ---------- 4. RESIZE (dengan devicePixelRatio agar tajam) ----------
+function handleResize() {
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    scale = rect.width / VW;
+    const newH = rect.height / scale;
+    const delta = newH - height;
+
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    width = VW;
+    height = newH;
+
+    if (state === 'START') {
+        buildPreview();
+    } else if (stack.length) {
+        // jaga dasar menara tetap menempel di bawah layar
+        cameraY += delta;
+        targetCameraY += delta;
+    }
+}
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 150));
+
+function buildPreview() {
+    const pw = Math.round(width * INITIAL_WIDTH_RATIO);
+    const by = height - 150;
+    stack = [
+        { x: (width - pw) / 2, y: by, w: pw, h: BLOCK_HEIGHT, color: getBlockColor(0) },
+        { x: (width - pw * 0.9) / 2, y: by - BLOCK_HEIGHT, w: pw * 0.9, h: BLOCK_HEIGHT, color: getBlockColor(2) },
+        { x: (width - pw * 0.82) / 2, y: by - BLOCK_HEIGHT * 2, w: pw * 0.82, h: BLOCK_HEIGHT, color: getBlockColor(4, true) }
+    ];
+    activeBlock = null;
+    cameraY = 0;
+    targetCameraY = 0;
+}
+
+// ---------- 5. WARNA ----------
+function getBlockColor(index, isGold = false) {
+    if (isGold) return { fill: '#facc15', top: '#fef08a', stroke: '#ffffff' };
+    const hue = (210 + index * 14) % 360;
+    return {
+        fill: `hsl(${hue}, 88%, 56%)`,
+        top: `hsl(${hue}, 95%, 72%)`,
+        stroke: `hsla(${hue}, 100%, 88%, 0.45)`
+    };
+}
+
+// ---------- 6. INIT & SPAWN ----------
+function initGame() {
+    audio.unlock();
+    score = 0;
+    lives = 2;
+    perfectCombo = 0;
+    fallingDebris = [];
+    particles = [];
+    ripples = [];
+    floatingTexts = [];
+    shakeFrames = 0;
+    bgHue = 235;
+    targetBgHue = 235;
+
+    const baseWidth = Math.round(width * INITIAL_WIDTH_RATIO);
+    stack = [{
+        x: (width - baseWidth) / 2,
+        y: height - 150,
+        w: baseWidth,
+        h: BLOCK_HEIGHT,
+        color: getBlockColor(0),
+        isPerfect: false
+    }];
+    cameraY = 0;
+    targetCameraY = 0;
+
+    spawnNextBlock();
+    updateHUD();
+
+    startOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    adModal.classList.add('hidden');
+    hud.classList.remove('hidden');
+    liveScoreWrap.classList.remove('hidden');
+
+    state = 'PLAYING';
+}
+
+function spawnNextBlock() {
+    const topBlock = stack[stack.length - 1];
+    const level = stack.length;
+    const fromLeft = level % 2 === 1;
+    const speed = Math.min(3.3 + level * 0.14, 9.2);
+
+    activeBlock = {
+        x: fromLeft ? MARGIN : width - MARGIN - topBlock.w,
+        y: topBlock.y - BLOCK_HEIGHT,
+        w: topBlock.w,
+        h: BLOCK_HEIGHT,
+        vx: fromLeft ? speed : -speed,
+        color: getBlockColor(level)
+    };
+
+    const desiredScreenY = height * 0.56;
+    if (activeBlock.y + targetCameraY < desiredScreenY) {
+        targetCameraY = desiredScreenY - activeBlock.y;
+    }
+    // jangan di-modulo di sini (supaya transisi warna tidak berputar balik), modulo dilakukan saat render
+    targetBgHue = 235 + level * 9;
+}
+
+// ---------- 7. DROP ----------
+function dropBlock() {
+    if (state !== 'PLAYING' || !activeBlock) return;
+
+    const topBlock = stack[stack.length - 1];
+    const delta = activeBlock.x - topBlock.x;
+    const absDelta = Math.abs(delta);
+
+    // Meleset total
+    if (absDelta >= topBlock.w) {
+        fallingDebris.push({
+            x: activeBlock.x, y: activeBlock.y, w: activeBlock.w, h: activeBlock.h,
+            vx: activeBlock.vx * 0.4, vy: 1, rot: 0,
+            vRot: activeBlock.vx > 0 ? 0.05 : -0.05,
+            color: activeBlock.color
+        });
+
+        perfectCombo = 0;
+        lives--;
+        shakeFrames = 14;
+        updateHUD();
+
+        if (lives <= 0) {
+            audio.playGameOver();
+            triggerGameOver();
+        } else {
+            audio.playMiss();
+            spawnFloatingText(width / 2, activeBlock.y - 20, 'MELESET! -1 NYAWA 💔', '#fb7185');
+            spawnNextBlock();
+        }
+        return;
+    }
+
+    // Perfect
+    if (absDelta <= PERFECT_TOLERANCE) {
+        perfectCombo++;
+        score++;
+
+        let newWidth = topBlock.w;
+        let newX = topBlock.x;
+        if (perfectCombo >= 2) {
+            const bonusGrow = Math.min(14, 6 + perfectCombo * 1.5);
+            const maxW = width * 0.78;
+            newWidth = Math.min(maxW, topBlock.w + bonusGrow);
+            newX = Math.max(12, Math.min(width - newWidth - 12, topBlock.x - (newWidth - topBlock.w) / 2));
+        }
+
+        const placed = {
+            x: newX, y: activeBlock.y, w: newWidth, h: BLOCK_HEIGHT,
+            color: getBlockColor(stack.length, perfectCombo >= 3),
+            isPerfect: true
+        };
+        stack.push(placed);
+
+        audio.playPerfect(perfectCombo);
+        spawnGoldParticles(placed.x + placed.w / 2, placed.y + BLOCK_HEIGHT / 2, 18);
+        ripples.push({ x: placed.x - 6, y: placed.y - 4, w: placed.w + 12, h: BLOCK_HEIGHT + 8, alpha: 0.95 });
+        spawnFloatingText(placed.x + placed.w / 2, placed.y - 16,
+            perfectCombo === 1 ? 'PERFECT! ✨' : `PERFECT x${perfectCombo}! 🔥`, '#fde047');
+
+        updateHUD();
+        spawnNextBlock();
+        return;
+    }
+
+    // Terpotong sebagian
+    perfectCombo = 0;
+    score++;
+
+    const overlapStart = Math.max(activeBlock.x, topBlock.x);
+    const overlapEnd = Math.min(activeBlock.x + activeBlock.w, topBlock.x + topBlock.w);
+    const overlapWidth = overlapEnd - overlapStart;
+
+    stack.push({
+        x: overlapStart, y: activeBlock.y, w: overlapWidth, h: BLOCK_HEIGHT,
+        color: activeBlock.color, isPerfect: false
+    });
+
+    const cutWidth = activeBlock.w - overlapWidth;
+    const cutX = delta > 0 ? overlapEnd : activeBlock.x;
+    fallingDebris.push({
+        x: cutX, y: activeBlock.y, w: cutWidth, h: BLOCK_HEIGHT,
+        vx: delta > 0 ? 1.8 : -1.8, vy: 0.5, rot: 0,
+        vRot: delta > 0 ? 0.06 : -0.06,
+        color: activeBlock.color
+    });
+
+    audio.playSlice();
+    updateHUD();
+    spawnNextBlock();
+}
+
+// ---------- 8. UI & EFEK ----------
+function updateHUD() {
+    liveScoreEl.textContent = score;
+
+    livesPill.innerHTML = '';
+    for (let i = 0; i < maxLives; i++) {
+        const heart = document.createElement('span');
+        heart.textContent = i < lives ? '❤️' : '🖤';
+        if (i >= lives) heart.style.opacity = '0.4';
+        livesPill.appendChild(heart);
+    }
+
+    if (perfectCombo >= 2) {
+        comboIndicator.textContent = `✨ PERFECT x${perfectCombo}`;
+        comboIndicator.classList.remove('hidden', 'combo-pop');
+        void comboIndicator.offsetWidth;
+        comboIndicator.classList.add('combo-pop');
+    } else {
+        comboIndicator.classList.add('hidden');
+    }
+}
+
+function spawnGoldParticles(cx, cy, count) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 4.5 + 1.5;
+        particles.push({
+            x: cx + (Math.random() - 0.5) * 40, y: cy,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.5,
+            size: Math.random() * 4.5 + 2, alpha: 1,
+            color: Math.random() > 0.35 ? '#facc15' : '#ffffff'
+        });
+    }
+}
+
+function spawnFloatingText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, alpha: 1 });
+}
+
+function triggerGameOver() {
+    state = 'GAMEOVER';
+    activeBlock = null;
+    hud.classList.add('hidden');
+    liveScoreWrap.classList.add('hidden');
+
+    if (score > bestScore) {
+        bestScore = score;
+        store.set('menara_cuan_best', String(bestScore));
+        startBestScoreEl.textContent = bestScore;
+    }
+    goScoreEl.textContent = score;
+    goBestEl.textContent = bestScore;
+    gameoverOverlay.classList.remove('hidden');
+}
+
+// ---------- 9. REWARDED AD ----------
+let adTimerHandle = null;
+
+function triggerRewardedAd() {
+    if (state !== 'GAMEOVER') return;
+    /**
+     * [INTEGRASI SDK IKLAN ASLI]
+     * Ganti simulasi timer di bawah dengan SDK iklan asli (AdSense H5 / Monetag / dll),
+     * lalu panggil completeRewardAndResume() hanya di callback "iklan selesai ditonton".
+     */
+    state = 'AD';
+    gameoverOverlay.classList.add('hidden');
+    adModal.classList.remove('hidden');
+
+    const adDuration = 5000;
+    const startTime = performance.now();
+
+    adBar.style.width = '0%';
+    adPctEl.textContent = '0%';
+    adSecondsEl.textContent = '5';
+    adStatusEl.textContent = 'Menayangkan iklan sponsor...';
+    claimLifeBtn.disabled = true;
+    claimLifeBtn.classList.remove('ready');
+    claimLifeBtn.textContent = '⏳ TUNGGU IKLAN SELESAI...';
+
+    clearInterval(adTimerHandle);
+    // pakai jam sistem (bukan penjumlahan 0.1) agar akurat dan tidak meleset di tab latar belakang
+    adTimerHandle = setInterval(() => {
+        const elapsed = performance.now() - startTime;
+        const left = Math.max(0, Math.ceil((adDuration - elapsed) / 1000));
+        const percent = Math.min(100, Math.round((elapsed / adDuration) * 100));
+
+        adSecondsEl.textContent = left;
+        adBar.style.width = percent + '%';
+        adPctEl.textContent = percent + '%';
+
+        if (elapsed >= adDuration) {
+            clearInterval(adTimerHandle);
+            adStatusEl.textContent = 'Iklan selesai! Hadiah siap diklaim.';
+            claimLifeBtn.disabled = false;
+            claimLifeBtn.classList.add('ready');
+            claimLifeBtn.textContent = '❤️ KLAIM NYAWA & LANJUT';
+        }
+    }, 100);
+}
+
+function completeRewardAndResume() {
+    if (state !== 'AD') return;
+    clearInterval(adTimerHandle);
+    adModal.classList.add('hidden');
+
+    lives = 1;
+    perfectCombo = 0;
+
+    const topBlock = stack[stack.length - 1];
+    if (topBlock && topBlock.w < width * 0.28) {
+        const boostW = Math.round(width * 0.32);
+        topBlock.x = Math.max(16, Math.min(width - boostW - 16, topBlock.x - (boostW - topBlock.w) / 2));
+        topBlock.w = boostW;
+    }
+
+    audio.playRewardSuccess();
+    hud.classList.remove('hidden');
+    liveScoreWrap.classList.remove('hidden');
+    updateHUD();
+
+    spawnNextBlock();
+    state = 'PLAYING';
+
+    if (topBlock) {
+        spawnGoldParticles(topBlock.x + topBlock.w / 2, topBlock.y, 24);
+        spawnFloatingText(width / 2, topBlock.y - 35, '+1 NYAWA EKSTRA! ❤️', '#34d399');
+    }
+}
+
+// ---------- 10. KONTROL ----------
+function bind(el, fn) {
+    el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        el.blur();
+        fn();
+    });
+}
+bind(playBtn, initGame);
+bind(retryBtn, initGame);
+bind(rewardAdBtn, triggerRewardedAd);
+bind(claimLifeBtn, () => { if (!claimLifeBtn.disabled) completeRewardAndResume(); });
+bind(muteBtn, () => {
+    audio.muted = !audio.muted;
+    muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+    if (state === 'PLAYING' && e.button === 0) {
+        e.preventDefault();
+        dropBlock();
+    }
+});
+
+window.addEventListener('keydown', (e) => {
+    if ((e.code === 'Space' || e.code === 'ArrowDown') && state === 'PLAYING') {
+        e.preventDefault();
+        if (!e.repeat) dropBlock();
+    }
+});
+
+container.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- 11. UPDATE & RENDER (berbasis waktu, sama cepatnya di 60/90/120/144 Hz) ----------
+function update(dt) {
+    cameraY += (targetCameraY - cameraY) * (1 - Math.pow(1 - 0.12, dt));
+    bgHue += (targetBgHue - bgHue) * (1 - Math.pow(1 - 0.04, dt));
+    if (shakeFrames > 0) shakeFrames -= dt;
+
+    if (state === 'PLAYING' && activeBlock) {
+        activeBlock.x += activeBlock.vx * dt;
+        if (activeBlock.x + activeBlock.w >= width - MARGIN) {
+            activeBlock.x = width - MARGIN - activeBlock.w;
+            activeBlock.vx = -Math.abs(activeBlock.vx);
+        } else if (activeBlock.x <= MARGIN) {
+            activeBlock.x = MARGIN;
+            activeBlock.vx = Math.abs(activeBlock.vx);
+        }
+    }
+
+    for (let i = fallingDebris.length - 1; i >= 0; i--) {
+        const d = fallingDebris[i];
+        d.vy += 0.45 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.rot += d.vRot * dt;
+        if (d.y + cameraY > height + 120) fallingDebris.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 0.12 * dt;
+        p.alpha -= 0.028 * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.x -= 1.4 * dt; r.y -= 1.0 * dt;
+        r.w += 2.8 * dt; r.h += 2.0 * dt;
+        r.alpha -= 0.045 * dt;
+        if (r.alpha <= 0) ripples.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 1.3 * dt;
+        ft.alpha -= 0.022 * dt;
+        if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+// Path persegi bulat buatan sendiri (ctx.roundRect tidak ada di browser/WebView lama -> bikin game blank)
+function roundRectPath(c, x, y, w, h, r) {
+    w = Math.max(0, w); h = Math.max(0, h);
+    const m = Math.min(w, h) / 2;
+    const rad = Array.isArray(r) ? r : [r, r, r, r];
+    const tl = Math.min(rad[0], m), tr = Math.min(rad[1], m), br = Math.min(rad[2], m), bl = Math.min(rad[3], m);
+    c.beginPath();
+    c.moveTo(x + tl, y);
+    c.lineTo(x + w - tr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + tr);
+    c.lineTo(x + w, y + h - br);
+    c.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+    c.lineTo(x + bl, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - bl);
+    c.lineTo(x, y + tl);
+    c.quadraticCurveTo(x, y, x + tl, y);
+    c.closePath();
+}
+
+function drawBlock(b) {
+    const r = 8;
+    ctx.save();
+    ctx.fillStyle = b.color.fill;
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, r);
+    ctx.fill();
+
+    ctx.fillStyle = b.color.top;
+    roundRectPath(ctx, b.x + 2, b.y + 2, b.w - 4, 8, [r, r, 2, 2]);
+    ctx.fill();
+
+    ctx.strokeStyle = b.color.stroke;
+    ctx.lineWidth = 1.5;
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, r);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function render() {
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+
+    const hue = ((bgHue % 360) + 360) % 360;
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, `hsl(${hue}, 65%, 14%)`);
+    bgGrad.addColorStop(0.55, `hsl(${(hue + 28) % 360}, 60%, 20%)`);
+    bgGrad.addColorStop(1, `hsl(${(hue + 55) % 360}, 70%, 10%)`);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = 40; gx < width; gx += 60) {
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, height);
+    }
+    ctx.stroke();
+
+    ctx.save();
+    if (shakeFrames > 0) {
+        ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+    }
+    ctx.translate(0, cameraY);
+
+    for (let i = 0; i < stack.length; i++) {
+        const b = stack[i];
+        const sy = b.y + cameraY;
+        if (sy > height + 60 || sy < -BLOCK_HEIGHT - 60) continue;
+        drawBlock(b);
+    }
+
+    for (const r of ripples) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(254, 240, 138, ${Math.max(0, r.alpha)})`;
+        ctx.lineWidth = 3;
+        roundRectPath(ctx, r.x, r.y, r.w, r.h, 10);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    if (activeBlock) drawBlock(activeBlock);
+
+    for (const d of fallingDebris) {
+        ctx.save();
+        ctx.translate(d.x + d.w / 2, d.y + d.h / 2);
+        ctx.rotate(d.rot);
+        drawBlock({ x: -d.w / 2, y: -d.h / 2, w: d.w, h: d.h, color: d.color });
+        ctx.restore();
+    }
+
+    for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = '900 18px Outfit, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = ft.color;
+        ctx.shadowColor = 'rgba(0,0,0,0.75)';
+        ctx.shadowBlur = 8;
+        // jaga teks agar tidak terpotong tepi layar
+        const half = ctx.measureText(ft.text).width / 2 + 8;
+        const tx = Math.max(half, Math.min(width - half, ft.x));
+        ctx.fillText(ft.text, tx, ft.y);
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+let lastT = 0;
+function loop(t) {
+    if (!lastT) lastT = t;
+    let dt = (t - lastT) / (1000 / 60);
+    lastT = t;
+    dt = Math.max(0, Math.min(dt, 2.5)); // batasi lonjakan setelah tab tidak aktif
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+}
+
+document.addEventListener('visibilitychange', () => { lastT = 0; });
+
+// Mulai langsung (tidak menunggu window.onload yang bisa lama karena font/CDN)
+handleResize();
+buildPreview();
+requestAnimationFrame(loop);
+window.addEventListener('load', handleResize);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(handleResize);
+</script>
+</body>
+</html>
